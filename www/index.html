@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Sun House</title>
-<meta name="claude:search" content="A small 3D puzzle game about a house split into four tiles floating on an island, with a fixed sun on its south side. Orbit around the board, tap a room tile to turn it or swap it with another, and score points for south-facing windows, connected doors, solar panels and a closed hip roof. Looks like a cosy diorama with terracotta roofs, pastel walls and a sunny sky.">
+<meta name="claude:search" content="A small 3D puzzle game about a house split into four tiles floating on an island, with a fixed sun on its south side. Orbit around the board, tap a room tile to lift it, then turn it with the arrows above it or swap it using the dots above the other rooms, and score points for south-facing windows, connected doors, solar panels and a closed hip roof. Looks like a cosy diorama with terracotta roofs, pastel walls and a sunny sky.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#7fb6e0">
 <meta name="apple-mobile-web-app-title" content="Sun House">
@@ -29,12 +29,9 @@ button:disabled{opacity:.3;cursor:default}
 svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .top{position:fixed;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top) + 10px) max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));display:flex;gap:10px;justify-content:space-between;align-items:stretch;pointer-events:none}
 .top>*{pointer-events:auto}
-.lvl{display:flex;align-items:center;padding:4px;flex:1;max-width:420px}
-.lvl>div{flex:1;text-align:center;line-height:1.15}
-#lvlNum{font-size:13px;color:var(--muted)}
-h1{margin:0;font-size:19px;font-weight:800;letter-spacing:-.01em}
-.lvl button{font-size:28px;font-weight:600}
-.score{padding:6px 16px;text-align:center;display:flex;flex-direction:column;justify-content:center}
+.lvl{display:flex;align-items:center;padding:10px 18px;flex:1;max-width:420px}
+h1{margin:0;font-size:21px;font-weight:800;letter-spacing:-.01em}
+.score{padding:6px 16px;text-align:center;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:0}
 .score b{font-size:32px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;transition:transform .25s}
 .score b.pop{transform:scale(1.25)}
 .score small{font-size:13px;color:var(--muted)}
@@ -42,16 +39,6 @@ h1{margin:0;font-size:19px;font-weight:800;letter-spacing:-.01em}
 #stars .off{color:rgba(28,43,54,.18)}
 #delta{position:absolute;margin:-22px 0 0 60px;font-weight:800;font-size:15px;opacity:0;transition:opacity .3s,transform .6s}
 #delta.show{opacity:1;transform:translateY(-8px)}
-.bottom{position:fixed;left:0;right:0;bottom:0;padding:0 max(12px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 10px) max(12px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
-.bottom>*{pointer-events:auto;width:100%;max-width:560px}
-#ctx{padding:10px 12px 10px 16px;display:flex;align-items:center;gap:8px;min-height:64px}
-#ctx .txt{flex:1;font-size:15px;line-height:1.3}
-#ctx .txt strong{display:block;font-size:17px}
-#ctx .sw{width:14px;height:14px;border-radius:4px;display:inline-block;margin-right:6px;vertical-align:-1px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
-.rb{background:var(--ink);color:#fff;width:48px;height:48px}
-.bar{display:flex;justify-content:space-between;padding:4px}
-.bar button{flex:1;font-size:14px;font-weight:600;flex-direction:column;gap:2px;padding:4px 0}
-.bar button[aria-pressed=true]{color:var(--terra)}
 #intro{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 92px);width:min(92vw,440px);padding:14px 16px;font-size:15px;display:flex;gap:12px;align-items:center;transition:opacity .3s}
 #intro.hide{opacity:0;pointer-events:none}
 #intro button{background:var(--ink);color:#fff;padding:0 14px;font-weight:600;flex:none}
@@ -73,8 +60,15 @@ h1{margin:0;font-size:19px;font-weight:800;letter-spacing:-.01em}
 #win .row{display:flex;gap:8px}
 #win .row button{flex:1;font-weight:600;background:#eef2f5}
 #win .row button.go{background:var(--ink);color:#fff}
+#ov{position:fixed;inset:0;pointer-events:none;z-index:2}
+#ov button{position:absolute;left:0;top:0;pointer-events:auto;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s}
+#ov button.on{opacity:1;visibility:visible}
+#ov .arw{background:rgba(255,255,255,.92);color:var(--ink);box-shadow:0 4px 14px rgba(30,60,90,.25)}
+#ov .arw svg{width:26px;height:26px}
+#ov .dot::before{content:"";width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px var(--sun),0 3px 10px rgba(30,60,90,.3);animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.25)}}
 #load{position:fixed;inset:0;display:grid;place-items:center;font-weight:600;color:var(--muted)}
-@media (prefers-reduced-motion:reduce){.score b,#delta,#win,#intro{transition:none}}
+@media (prefers-reduced-motion:reduce){.score b,#delta,#win,#intro,#ov button{transition:none}#ov .dot::before{animation:none}}
 </style>
 </head>
 <body>
@@ -82,35 +76,30 @@ h1{margin:0;font-size:19px;font-weight:800;letter-spacing:-.01em}
 <canvas id="c" aria-label="3D board: four room tiles of a house on a floating island, sun on the south side"></canvas>
 
 <header class="top">
-  <div class="lvl card">
-    <button id="prev" aria-label="Previous level">‹</button>
-    <div><div id="lvlNum">Level 1</div><h1 id="lvlName">Sun House</h1></div>
-    <button id="next" aria-label="Next level">›</button>
-  </div>
-  <div class="score card" aria-live="polite">
+  <div class="lvl card"><h1 id="lvlName">Sun House</h1></div>
+  <button class="score card" id="how" aria-live="polite" aria-label="Score, tap for how points work">
     <b id="sc">0</b><span id="delta"></span>
     <small>of <span id="mx">0</span></small>
     <div id="stars"></div>
-  </div>
+  </button>
 </header>
+
+<div id="ov">
+  <button class="arw" id="rl" aria-label="Turn room left"><svg class="i" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4v5h5"/></svg></button>
+  <button class="arw" id="rr" aria-label="Turn room right"><svg class="i" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button>
+  <button class="dot" aria-label="Swap with this room"></button>
+  <button class="dot" aria-label="Swap with this room"></button>
+  <button class="dot" aria-label="Swap with this room"></button>
+</div>
 
 <div id="intro" class="card"><span id="introTxt"></span><button id="introOk">Got it</button></div>
 
-<div class="bottom">
-  <div id="ctx" class="card"></div>
-  <nav class="bar card">
-    <button id="undo"><svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>Undo</button>
-    <button id="reset"><svg class="i" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v6h6"/></svg>Restart</button>
-    <button id="pts" aria-pressed="true"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="5"/><path d="M9 12h6M12 9v6"/></svg>Points</button>
-    <button id="how"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.5v.01"/></svg>Scoring</button>
-  </nav>
-</div>
 
 <div id="win" class="card" role="dialog" aria-label="Level complete">
   <div class="big">★★★</div>
   <h2>Best possible design</h2>
   <p id="winTxt"></p>
-  <div class="row"><button id="winStay">Keep looking</button><button id="winNext" class="go">Next level</button></div>
+  <div class="row"><button id="winStay">Keep looking</button><button id="winNext" class="go">Play again</button></div>
 </div>
 
 <div id="sheet" class="sheet" hidden>
@@ -131,8 +120,9 @@ h1{margin:0;font-size:19px;font-weight:800;letter-spacing:-.01em}
     <h3>Controls</h3>
     <ul class="rows">
       <li><span>Drag to walk around the house, pinch to zoom</span><span></span></li>
-      <li><span>Tap a room to pick it up, tap it again to turn it</span><span></span></li>
-      <li><span>With a room picked up, tap another room to swap them</span><span></span></li>
+      <li><span>Tap a room to lift it, tap it again to put it down</span><span></span></li>
+      <li><span>Tap the arrows above a lifted room to turn it</span><span></span></li>
+      <li><span>Tap the dot above another room to swap the two</span><span></span></li>
     </ul>
   </div>
 </div>
@@ -156,12 +146,6 @@ const WINPTS = {w:[0,1,2,1], g:[-1,1,3,1]}, SUNPTS=[0,1,2,1];
 const LEVELS = [
  {name:'Face the sun', seed:11, intro:'Every room has one window. Turn and swap the rooms so the windows catch the sun, and keep the roof pieces pointing to the middle.',
   tiles:[{n:'Living room',c:'#f1d9b0',s:'w---'},{n:'Kitchen',c:'#eec0a8',s:'---w'},{n:'Bedroom',c:'#cde0c4',s:'w---'},{n:'Bathroom',c:'#c4d9e6',s:'---w'}]},
- {name:'Open the doors', seed:23, intro:'Doors that meet another door connect two rooms (+2). A front door facing north earns +1. The glass front loves the south and hates the north.',
-  tiles:[{n:'Living room',c:'#f1d9b0',s:'gd-w'},{n:'Kitchen',c:'#eec0a8',s:'wdd-'},{n:'Bedroom',c:'#cde0c4',s:'--dw'},{n:'Entry hall',c:'#e6dccd',s:'dd--'}]},
- {name:'Solar roof', seed:37, intro:'Some roof pieces carry solar panels. They earn the most on a slope facing the sun.',
-  tiles:[{n:'Living room',c:'#f1d9b0',s:'gd--'},{n:'Studio',c:'#d9cde6',s:'--dw',pv:0},{n:'Kitchen',c:'#eec0a8',s:'wddw'},{n:'Entry hall',c:'#e6dccd',s:'dd--',pv:3}]},
- {name:'Winter garden', seed:41, intro:'The winter garden is glass on two sides. Is it worth breaking the roof to show both to the sun?',
-  tiles:[{n:'Winter garden',c:'#d8ead0',s:'gg--'},{n:'Living room',c:'#f1d9b0',s:'wddg'},{n:'Bedroom',c:'#cde0c4',s:'--dw',pv:0},{n:'Entry hall',c:'#e6dccd',s:'dd--',pv:3}]},
 ];
 
 // native haptics when running inside the iOS app (Capacitor); silently does nothing in a browser
@@ -205,7 +189,7 @@ renderer.outputEncoding=THREE.sRGBEncoding;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(36,1,.1,100);
-const cam={az:.35,el:.5,r:7,tr:7,target:new THREE.Vector3(0,.45,0),vaz:0};
+const cam={az:.35,el:.5,r:7,tr:7,target:new THREE.Vector3(0,.8,0),vaz:0};
 const std=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.85},o));
 const mesh=(geo,mat,x=0,y=0,z=0,sh=true)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=sh;m.receiveShadow=true;return m;};
 
@@ -224,17 +208,12 @@ sunG.add(new THREE.Mesh(new THREE.SphereGeometry(.26,32,16),new THREE.MeshBasicM
 const rays=new THREE.Sprite(new THREE.SpriteMaterial({map:canvasTex(256,256,(g,w)=>{const c=w/2;const gr=g.createRadialGradient(c,c,10,c,c,c);gr.addColorStop(0,'rgba(255,220,110,.9)');gr.addColorStop(.35,'rgba(255,200,80,.35)');gr.addColorStop(1,'rgba(255,200,80,0)');g.fillStyle=gr;g.fillRect(0,0,w,w);g.strokeStyle='rgba(255,205,90,.7)';g.lineWidth=7;g.lineCap='round';for(let i=0;i<12;i++){const a=i/12*PI*2;g.beginPath();g.moveTo(c+Math.cos(a)*48,c+Math.sin(a)*48);g.lineTo(c+Math.cos(a)*(i%2?78:96),c+Math.sin(a)*(i%2?78:96));g.stroke();}}),depthWrite:false,blending:THREE.AdditiveBlending}));
 rays.scale.set(1.5,1.5,1);sunG.add(rays);
 
-// clouds
-const cloudM=std(0xffffff,{roughness:1,emissive:0xffffff,emissiveIntensity:.25});
-const clouds=[[-4.5,1.6,-3.5],[4.8,2.4,-1.5],[-3.2,-.6,4.5],[3.5,-1.2,3.6]].map(([x,y,z],i)=>{const g=new THREE.Group();g.position.set(x,y,z);
-  [[0,0,0,.5],[.45,.05,.1,.38],[-.45,-.03,0,.36],[.15,.25,0,.34]].forEach(([a,b,c,r])=>{const m=new THREE.Mesh(new THREE.SphereGeometry(r,16,10),cloudM);m.position.set(a,b,c);m.scale.y=.75;g.add(m);});scene.add(g);g.userData.p=i*1.7;return g;});
 
 // floating island board
 const board=new THREE.Group();scene.add(board);
 const grass=std(0x8fbf68),dirt=std(0xa47750,{flatShading:true});
 board.add(mesh(new THREE.BoxGeometry(2.5,.24,2.5),[dirt,dirt,grass,dirt,dirt,dirt],0,-.12,0,false));
 const under=mesh(new THREE.ConeGeometry(1.77,1.6,4,1),std(0x7d5b3f,{flatShading:true}),0,-1.04,0,false);under.rotation.set(PI,PI/4,0);board.add(under);
-const rock=mesh(new THREE.ConeGeometry(.35,.5,5),std(0x7d5b3f,{flatShading:true}),1.5,-1.3,-.9,false);rock.rotation.x=PI;board.add(rock);
 const plateM=std(0x7fae5c);
 POS.forEach(P=>{const m=mesh(new THREE.PlaneGeometry(.99,.99),plateM,P.x,.002,P.z,false);m.rotation.x=-PI/2;board.add(m);});
 // compass letters painted on the grass, upright when read from that side
@@ -276,28 +255,19 @@ function makeTile(T,k){
   board.add(g);return g;
 }
 
-// ---------- markers (floating point chips) ----------
-const markers=new THREE.Group();board.add(markers);const texCache={};
-function chip(text,pts){const key=text+'|'+pts;if(!texCache[key]){
-  const bg=pts>0?'#2f8f4e':pts<0?'#c4473a':'#7d878d';
-  texCache[key]=canvasTex(256,72,(g,w,h)=>{g.font='800 40px Archivo, Arial, sans-serif';const tw=g.measureText(text).width+36,x=(w-tw)/2;g.fillStyle=bg;g.beginPath();g.roundRect(x,8,tw,h-16,(h-16)/2);g.fill();g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.fillText(text,w/2,h/2+2);});}
-  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:texCache[key],depthTest:false,transparent:true}));s.scale.set(.78,.22,1);s.renderOrder=10;return s;}
-function buildMarkers(items){for(const c of [...markers.children]){markers.remove(c);c.material.dispose();}
-  for(const it of items){const t=(it.tag?it.tag+' ':'')+(it.pts>0?'+'+it.pts:it.pts<0?'−'+(-it.pts):'0');const s=chip(t,it.pts);s.position.set(it.x,it.y,it.z);markers.add(s);}}
 
 // ---------- game state ----------
-let L,LI=0,tiles=[],objs=[],slots=[],hist=[],sel=-1,max=0,last=null,showPts=true,won=false;
+let L,LI=0,tiles=[],objs=[],slots=[],hist=[],sel=-1,max=0,last=null,won=false;
 function loadLevel(i){
   LI=i;L=LEVELS[i];objs.forEach(o=>{board.remove(o.g);});
   tiles=L.tiles;max=bestScore(tiles);slots=scramble(L,max);hist=[];sel=-1;won=false;last=null;
   objs=tiles.map((T,k)=>{const g=makeTile(T,k);return{g,x:0,z:0,fx:0,fz:0,t:1,lift:2.2+k*.5,liftT:0,ang:0,angT:0};});
   slots.forEach((s,p)=>{const o=objs[s.t];o.x=o.fx=POS[p].x;o.z=o.fz=POS[p].z;o.ang=o.angT=-s.r*PI/2;});
-  $('#lvlNum').textContent=`Level ${i+1} of ${LEVELS.length}`;$('#lvlName').textContent=L.name;
-  $('#prev').disabled=i===0;$('#next').disabled=i===LEVELS.length-1;
+  $('#lvlName').textContent=L.name;
   $('#introTxt').textContent=L.intro;$('#intro').classList.remove('hide');$('#win').classList.remove('show');
   update(true);
 }
-function place(){slots.forEach((s,p)=>{const o=objs[s.t];if(o.x!==POS[p].x||o.z!==POS[p].z){o.fx=o.g.position.x;o.fz=o.g.position.z;o.x=POS[p].x;o.z=POS[p].z;o.t=0;}o.angT=-s.r*PI/2;o.liftT=sel===p?.4:0;});}
+function place(){slots.forEach((s,p)=>{const o=objs[s.t];if(o.x!==POS[p].x||o.z!==POS[p].z){o.fx=o.g.position.x;o.fz=o.g.position.z;o.x=POS[p].x;o.z=POS[p].z;o.t=0;}o.angT=-s.r*PI/2;o.liftT=sel===p?.45:0;});}
 function commit(){hist.push(JSON.stringify(slots));}
 function rotate(p,d){commit();slots[p].r+=d;hap('LIGHT');update();}
 function swap(a,b){commit();[slots[a],slots[b]]=[slots[b],slots[a]];sel=-1;hap('MEDIUM');update();}
@@ -308,22 +278,25 @@ function update(fresh){
   last=ev.total;sc.textContent=ev.total;$('#mx').textContent=max;
   const st=starsFor(ev.total,max);$('#stars').innerHTML='★★★'.split('').map((s,i)=>`<span class="${i<st?'':'off'}">★</span>`).join('');
   if(!fresh&&st>(saved[LI]||0)){saved[LI]=st;save();}
-  pendingItems=ev.items;markersDirty=true;
   $('#shTotal').textContent=`${ev.total} of ${max}`;
   $('#shRows').innerHTML=[...ev.items].sort((a,b)=>b.pts-a.pts).map(it=>`<li><span>${it.label}</span><span class="${it.pts>0?'p':it.pts<0?'n':'z'}">${it.pts>0?'+':it.pts<0?'−':''}${Math.abs(it.pts)}</span></li>`).join('')||'<li><span>No points yet. Turn a window to the sun.</span><span></span></li>';
-  $('#undo').disabled=!hist.length;
-  renderCtx();
-  if(!fresh&&ev.total>=max&&!won){won=true;$('#winTxt').textContent=`${ev.total} points, the most this house can score.`;$('#winNext').hidden=LI===LEVELS.length-1;setTimeout(()=>{$('#win').classList.add('show');hap('WIN');},500);}
+  if(!fresh&&ev.total>=max&&!won){won=true;$('#winTxt').textContent=`${ev.total} points, the most this house can score.`;setTimeout(()=>{$('#win').classList.add('show');hap('WIN');},500);}
 }
-const ICW='<svg class="i" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg>',ICCW='<svg class="i" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4v5h5"/></svg>';
-function renderCtx(){const c=$('#ctx');
-  if(sel<0){c.innerHTML=`<div class="txt"><strong>Tap a room to pick it up</strong>Drag to walk around the house. The sun never moves.</div>`;return;}
-  const T=tiles[slots[sel].t];
-  c.innerHTML=`<div class="txt"><strong><span class="sw" style="background:${T.c}"></span>${T.n}</strong>Tap another room to swap</div><button class="rb" id="rl" aria-label="Turn left">${ICCW}</button><button class="rb" id="rr" aria-label="Turn right">${ICW}</button>`;
-  $('#rl').onclick=()=>rotate(sel,-1);$('#rr').onclick=()=>rotate(sel,1);}
 function tapTile(p){$('#intro').classList.add('hide');
-  if(p<0){sel=-1;}else if(sel<0){sel=p;hap('LIGHT');}else if(sel===p){rotate(p,1);return;}else{swap(sel,p);return;}
-  place();renderCtx();}
+  // tap a room: lift it; tap it again or the empty sky: put it down; tap another room: lift that one instead
+  if(p<0||p===sel)sel=-1;else{sel=p;hap('LIGHT');}
+  place();}
+// on-board controls: arrows above the lifted room, a dot above each other room
+const arrows=[$('#rl'),$('#rr')],dots=[...document.querySelectorAll('#ov .dot')],tmp=new THREE.Vector3();
+$('#rl').onclick=()=>{if(sel>=0)rotate(sel,-1);};$('#rr').onclick=()=>{if(sel>=0)rotate(sel,1);};
+dots.forEach(d=>d.onclick=()=>{const q=+d.dataset.p;if(sel>=0&&q!==sel)swap(sel,q);});
+function screenAt(x,y,z){tmp.set(x,y,z);board.localToWorld(tmp);tmp.project(camera);return[(tmp.x+1)/2*innerWidth,(1-tmp.y)/2*innerHeight];}
+function placeOverlay(t){
+  const on=sel>=0;arrows.forEach(a=>a.classList.toggle('on',on));
+  if(!on){dots.forEach(d=>d.classList.remove('on'));return;}
+  const o=objs[slots[sel].t],[ax,ay]=screenAt(POS[sel].x,o.g.position.y+1.75,POS[sel].z);
+  arrows[0].style.transform=`translate(${ax-34}px,${ay}px)`;arrows[1].style.transform=`translate(${ax+34}px,${ay}px)`;
+  POS.map((P,q)=>q).filter(q=>q!==sel).forEach((q,i)=>{const d=dots[i],[x,y]=screenAt(POS[q].x,1.0,POS[q].z);d.dataset.p=q;d.style.transform=`translate(${x}px,${y}px)`;d.classList.add('on');});}
 
 // ---------- input ----------
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2(),ptrs=new Map();let down=null,pinch0=0,r0=0;
@@ -343,20 +316,15 @@ function pick(x,y){const r=canvas.getBoundingClientRect();ndc.set((x-r.left)/r.w
   tapTile(p);}
 addEventListener('keydown',e=>{if(e.key==='ArrowLeft')cam.az+=.2;if(e.key==='ArrowRight')cam.az-=.2;if(sel>=0&&(e.key==='r'||e.key==='R'))rotate(sel,e.shiftKey?-1:1);if(e.key==='Escape')tapTile(-1);});
 
-$('#prev').onclick=()=>loadLevel(LI-1);$('#next').onclick=()=>loadLevel(LI+1);
-$('#undo').onclick=()=>{if(!hist.length)return;slots=JSON.parse(hist.pop());sel=-1;update();};
-$('#reset').onclick=()=>loadLevel(LI);
-$('#pts').onclick=e=>{showPts=!showPts;$('#pts').setAttribute('aria-pressed',showPts);};
 $('#how').onclick=()=>{$('#sheet').hidden=false;};$('#shClose').onclick=()=>{$('#sheet').hidden=true;};
 $('#sheet').onclick=e=>{if(e.target.id==='sheet')$('#sheet').hidden=true;};
 $('#introOk').onclick=()=>$('#intro').classList.add('hide');
 $('#winStay').onclick=()=>$('#win').classList.remove('show');
-$('#winNext').onclick=()=>{$('#win').classList.remove('show');loadLevel(LI+1);};
+$('#winNext').onclick=()=>{$('#win').classList.remove('show');loadLevel(0);};
 
 // ---------- loop ----------
-let pendingItems=[],markersDirty=false;
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;
-  const tn=Math.tan(camera.fov*PI/360),fit=Math.max(4.6/(2*tn),3.7/(2*tn*camera.aspect));camera.updateProjectionMatrix();
+  const tn=Math.tan(camera.fov*PI/360),fit=Math.max(4.6/(2*tn),3.3/(2*tn*camera.aspect));camera.updateProjectionMatrix();
   const z=resize.fit?cam.tr/resize.fit:1;resize.fit=fit;cam.tr=fit*z;if(!resize.done){cam.r=cam.tr;resize.done=true;}}
 addEventListener('resize',resize);resize();
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -367,16 +335,14 @@ function frame(now){const dt=Math.min(.05,(now-prev)/1000);prev=now;const t=now/
   const ce=Math.cos(cam.el);camera.position.set(cam.target.x+cam.r*ce*Math.sin(cam.az),cam.target.y+cam.r*Math.sin(cam.el),cam.target.z+cam.r*ce*Math.cos(cam.az));camera.lookAt(cam.target);
   board.position.y=reduce?0:Math.sin(t*1.1)*.05;
   rays.material.rotation=reduce?0:t*.15;
-  clouds.forEach(c=>{c.position.x+=Math.sin(t*.1+c.userData.p)*.0015;});
   let moving=false;const k=Math.min(1,dt*11);
+  const held=sel>=0?objs[slots[sel].t]:null;
   for(const o of objs){let x=o.x,z=o.z,arc=0;
     if(o.t<1){o.t=Math.min(1,o.t+dt/.5);const e=o.t<.5?2*o.t*o.t:1-(-2*o.t+2)**2/2;x=o.fx+(o.x-o.fx)*e;z=o.fz+(o.z-o.fz)*e;arc=Math.sin(o.t*PI)*.7;moving=true;}
     o.lift+=(o.liftT-o.lift)*k;o.ang+=(o.angT-o.ang)*k;if(Math.abs(o.angT-o.ang)>.01||Math.abs(o.liftT-o.lift)>.08)moving=true;
-    o.g.position.set(x,o.lift+arc,z);o.g.rotation.y=o.ang;}
-  if(markersDirty&&!moving){buildMarkers(pendingItems);markersDirty=false;}
-  markers.visible=showPts&&!moving&&!markersDirty;
+    o.g.position.set(x,o.lift+arc+(o===held&&!reduce?Math.sin(t*2.6)*.05:0),z);o.g.rotation.y=o.ang;}
   selPlane.visible=sel>=0;if(sel>=0){selPlane.position.x=POS[sel].x;selPlane.position.z=POS[sel].z;selM.opacity=.65+Math.sin(t*5)*.3;}
-  renderer.render(scene,camera);requestAnimationFrame(frame);}
+  renderer.render(scene,camera);placeOverlay(t);requestAnimationFrame(frame);}
 const start=()=>{$('#load').remove();loadLevel(0);requestAnimationFrame(frame);};
 Promise.race([document.fonts?document.fonts.load('800 40px Archivo'):Promise.resolve(),new Promise(r=>setTimeout(r,1500))]).catch(()=>{}).then(start);
 }
