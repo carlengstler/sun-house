@@ -1,0 +1,20 @@
+{
+  "name": "sun-house",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sun House: a small 3D architecture puzzle. Turn and swap the four rooms of a house to catch the sun.",
+  "scripts": {
+    "serve": "node tools/serve.js",
+    "icons": "node tools/make-icons.js",
+    "sync": "npx cap sync ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "^8.3.8",
+    "@capacitor/haptics": "^8.0.2",
+    "@capacitor/ios": "^8.3.8"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.3.8",
+    "sharp": "^0.35.6"
+  }
+}

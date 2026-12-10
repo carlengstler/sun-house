@@ -1,0 +1,14 @@
+{
+  "name": "Sun House",
+  "short_name": "Sun House",
+  "description": "Turn and swap the four rooms of a house to catch the sun.",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#78b0dc",
+  "theme_color": "#78b0dc",
+  "icons": [
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

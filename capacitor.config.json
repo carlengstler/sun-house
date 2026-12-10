@@ -1,0 +1,11 @@
+{
+  "appId": "com.sunhouse.game",
+  "appName": "Sun House",
+  "webDir": "www",
+  "backgroundColor": "#78b0dcff",
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": false,
+    "backgroundColor": "#78b0dcff"
+  }
+}
