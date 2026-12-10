@@ -1,5 +1,7 @@
 # Publishes the web game (the www folder) to GitHub Pages on every push to main.
 # On iPhone: open the Pages URL in Safari > Share > Add to Home Screen. Free, no App Store needed.
+# Upload and deploy run as separate jobs: in one job, deploy-pages can look for the artifact
+# before it is registered (https://github.com/actions/deploy-pages/issues/451).
 name: Web version on GitHub Pages
 on:
   push:
@@ -12,18 +14,22 @@ permissions:
   id-token: write
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
           path: www
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v5
