@@ -27,10 +27,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;min-he
 button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 button:disabled{opacity:.3;cursor:default}
 svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.top{position:fixed;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top) + 10px) max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));display:flex;gap:10px;justify-content:space-between;align-items:stretch;pointer-events:none}
+.top{position:fixed;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top) + 10px) max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));display:flex;gap:10px;justify-content:flex-end;align-items:stretch;pointer-events:none}
 .top>*{pointer-events:auto}
-.lvl{display:flex;align-items:center;padding:10px 18px;flex:1;max-width:420px}
-h1{margin:0;font-size:21px;font-weight:800;letter-spacing:-.01em}
 .score{padding:6px 16px;text-align:center;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:0}
 .score b{font-size:32px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;transition:transform .25s}
 .score b.pop{transform:scale(1.25)}
@@ -39,9 +37,6 @@ h1{margin:0;font-size:21px;font-weight:800;letter-spacing:-.01em}
 #stars .off{color:rgba(28,43,54,.18)}
 #delta{position:absolute;margin:-22px 0 0 60px;font-weight:800;font-size:15px;opacity:0;transition:opacity .3s,transform .6s}
 #delta.show{opacity:1;transform:translateY(-8px)}
-#intro{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 92px);width:min(92vw,440px);padding:14px 16px;font-size:15px;display:flex;gap:12px;align-items:center;transition:opacity .3s}
-#intro.hide{opacity:0;pointer-events:none}
-#intro button{background:var(--ink);color:#fff;padding:0 14px;font-weight:600;flex:none}
 .sheet{position:fixed;inset:0;background:rgba(20,35,45,.35);display:flex;align-items:flex-end;justify-content:center;z-index:5}
 .sheet[hidden]{display:none}
 .sheet>div{width:min(100%,560px);max-height:82vh;overflow:auto;background:#fff;border-radius:22px 22px 0 0;padding:18px 20px calc(env(safe-area-inset-bottom) + 20px)}
@@ -68,7 +63,7 @@ h1{margin:0;font-size:21px;font-weight:800;letter-spacing:-.01em}
 #ov .dot::before{content:"";width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px var(--sun),0 3px 10px rgba(30,60,90,.3);animation:pulse 1.4s ease-in-out infinite}
 @keyframes pulse{50%{transform:scale(1.25)}}
 #load{position:fixed;inset:0;display:grid;place-items:center;font-weight:600;color:var(--muted)}
-@media (prefers-reduced-motion:reduce){.score b,#delta,#win,#intro,#ov button{transition:none}#ov .dot::before{animation:none}}
+@media (prefers-reduced-motion:reduce){.score b,#delta,#win,#ov button{transition:none}#ov .dot::before{animation:none}}
 </style>
 </head>
 <body>
@@ -76,7 +71,6 @@ h1{margin:0;font-size:21px;font-weight:800;letter-spacing:-.01em}
 <canvas id="c" aria-label="3D board: four room tiles of a house on a floating island, sun on the south side"></canvas>
 
 <header class="top">
-  <div class="lvl card"><h1 id="lvlName">Sun House</h1></div>
   <button class="score card" id="how" aria-live="polite" aria-label="Score, tap for how points work">
     <b id="sc">0</b><span id="delta"></span>
     <small>of <span id="mx">0</span></small>
@@ -92,7 +86,6 @@ h1{margin:0;font-size:21px;font-weight:800;letter-spacing:-.01em}
   <button class="dot" aria-label="Swap with this room"></button>
 </div>
 
-<div id="intro" class="card"><span id="introTxt"></span><button id="introOk">Got it</button></div>
 
 
 <div id="win" class="card" role="dialog" aria-label="Level complete">
@@ -144,7 +137,7 @@ const ADJ = [[0,1,1,3],[0,2,2,0],[1,2,3,0],[2,1,3,3]]; // pos a side, pos b side
 const WINPTS = {w:[0,1,2,1], g:[-1,1,3,1]}, SUNPTS=[0,1,2,1];
 // tile sides are local N E S W: w window, g glass front, d door, - wall. pv = local roof slope with solar panels (0 = N, 3 = W). Roof apex sits at the local south-east corner.
 const LEVELS = [
- {name:'Face the sun', seed:11, intro:'Every room has one window. Turn and swap the rooms so the windows catch the sun, and keep the roof pieces pointing to the middle.',
+ {name:'Face the sun', seed:11,
   tiles:[{n:'Living room',c:'#f1d9b0',s:'w---'},{n:'Kitchen',c:'#eec0a8',s:'---w'},{n:'Bedroom',c:'#cde0c4',s:'w---'},{n:'Bathroom',c:'#c4d9e6',s:'---w'}]},
 ];
 
@@ -263,8 +256,7 @@ function loadLevel(i){
   tiles=L.tiles;max=bestScore(tiles);slots=scramble(L,max);hist=[];sel=-1;won=false;last=null;
   objs=tiles.map((T,k)=>{const g=makeTile(T,k);return{g,x:0,z:0,fx:0,fz:0,t:1,lift:2.2+k*.5,liftT:0,ang:0,angT:0};});
   slots.forEach((s,p)=>{const o=objs[s.t];o.x=o.fx=POS[p].x;o.z=o.fz=POS[p].z;o.ang=o.angT=-s.r*PI/2;});
-  $('#lvlName').textContent=L.name;
-  $('#introTxt').textContent=L.intro;$('#intro').classList.remove('hide');$('#win').classList.remove('show');
+  $('#win').classList.remove('show');
   update(true);
 }
 function place(){slots.forEach((s,p)=>{const o=objs[s.t];if(o.x!==POS[p].x||o.z!==POS[p].z){o.fx=o.g.position.x;o.fz=o.g.position.z;o.x=POS[p].x;o.z=POS[p].z;o.t=0;}o.angT=-s.r*PI/2;o.liftT=sel===p?.45:0;});}
@@ -282,7 +274,7 @@ function update(fresh){
   $('#shRows').innerHTML=[...ev.items].sort((a,b)=>b.pts-a.pts).map(it=>`<li><span>${it.label}</span><span class="${it.pts>0?'p':it.pts<0?'n':'z'}">${it.pts>0?'+':it.pts<0?'−':''}${Math.abs(it.pts)}</span></li>`).join('')||'<li><span>No points yet. Turn a window to the sun.</span><span></span></li>';
   if(!fresh&&ev.total>=max&&!won){won=true;$('#winTxt').textContent=`${ev.total} points, the most this house can score.`;setTimeout(()=>{$('#win').classList.add('show');hap('WIN');},500);}
 }
-function tapTile(p){$('#intro').classList.add('hide');
+function tapTile(p){
   // tap a room: lift it; tap it again or the empty sky: put it down; tap another room: lift that one instead
   if(p<0||p===sel)sel=-1;else{sel=p;hap('LIGHT');}
   place();}
@@ -318,7 +310,6 @@ addEventListener('keydown',e=>{if(e.key==='ArrowLeft')cam.az+=.2;if(e.key==='Arr
 
 $('#how').onclick=()=>{$('#sheet').hidden=false;};$('#shClose').onclick=()=>{$('#sheet').hidden=true;};
 $('#sheet').onclick=e=>{if(e.target.id==='sheet')$('#sheet').hidden=true;};
-$('#introOk').onclick=()=>$('#intro').classList.add('hide');
 $('#winStay').onclick=()=>$('#win').classList.remove('show');
 $('#winNext').onclick=()=>{$('#win').classList.remove('show');loadLevel(0);};
 
