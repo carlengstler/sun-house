@@ -80,7 +80,7 @@ const INSIDE_WALL = 0; // a wall window that faces another room
 
 A wall window that looks into a neighbouring room scores `INSIDE_WALL` instead. To score a new kind of thing (for example `Door` or `Solar panel`), add a line to `POINTS` and use the same name in Blender. Names starting with "Roof" count as roof parts and never as inside walls.
 
-The best possible score is worked out automatically from your model. The starting shuffle uses `seed` in `LEVELS`.
+The best possible score is worked out automatically from your model. Every round starts with the tiles in random places and turns (always below half the best score, so no round starts with a star).
 
 ## Option A: free web app on the home screen
 

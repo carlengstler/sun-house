@@ -135,7 +135,7 @@ const POS = [
   {x:-.5,z:.5,outer:[2,3]},
   {x:.5,z:.5,outer:[2,1]}];
 const LEVELS = [
- {name:'Face the sun', seed:11, tiles:[]}, // tiles come from the Blender model: objects named "Tile ..."
+ {name:'Face the sun', tiles:[]}, // tiles come from the Blender model: objects named "Tile ..."
 ];
 
 // native haptics when running inside the iOS app (Capacitor); silently does nothing in a browser
@@ -156,9 +156,9 @@ function evaluate(slots, tiles){
 }
 const PERMS=(()=>{const out=[];const go=(a,rest)=>{if(!rest.length)out.push(a);rest.forEach((v,i)=>go([...a,v],rest.filter((_,j)=>j!==i)));};go([],[0,1,2,3]);return out;})();
 function bestScore(tiles){let b=-99;for(const pm of PERMS)for(let m=0;m<256;m++){const v=evaluate(pm.map((t,p)=>({t,r:(m>>(2*p))&3})),tiles).total;if(v>b)b=v;}return b;}
-function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
-function scramble(L,max){const R=rng(L.seed);let s;for(let k=0;k<200;k++){const pm=[0,1,2,3];for(let i=3;i>0;i--){const j=Math.floor(R()*(i+1));[pm[i],pm[j]]=[pm[j],pm[i]];}
-  s=pm.map(t=>({t,r:Math.floor(R()*4)}));if(evaluate(s,L.tiles).total<=max*.5)return s;}return s;}
+// a new random start every round: each tile gets a random place and turn; rerolled if it starts too good
+function scramble(L,max){const R=Math.random;let s;for(let k=0;k<200;k++){const pm=[0,1,2,3];for(let i=3;i>0;i--){const j=Math.floor(R()*(i+1));[pm[i],pm[j]]=[pm[j],pm[i]];}
+  s=pm.map(t=>({t,r:Math.floor(R()*4)}));if(evaluate(s,L.tiles).total<max*.5)return s;}return s;}
 const starsFor=(s,m)=>s>=m?3:s>=m*.75?2:s>=m*.5?1:0;
 let saved={};try{saved=JSON.parse(localStorage.getItem('sunhouse.best')||'{}');}catch(e){}
 const save=()=>{try{localStorage.setItem('sunhouse.best',JSON.stringify(saved));}catch(e){}};
@@ -207,7 +207,8 @@ function loadModel(){return new Promise((ok,fail)=>new GLTFLoader().load('models
       else find(c);}})(node);
     TILE_H=Math.max(TILE_H,new THREE.Box3().setFromObject(node).max.y);
     node.removeFromParent();
-    return {n:node.name.replace(/^tile[_ ]*/i,'').replace(/_/g,' ')||'Room',features,node};
+    const ni=(gltf.parser.associations.get(node)||{}).nodes, raw=ni===undefined?node.name:gltf.parser.json.nodes[ni].name; // the name as written in Blender
+    return {n:raw.replace(/\.\d+$/,'').replace(/^tile[_ ]*/i,'').replace(/_/g,' ')||'Room',features,node};
   });
   if(tiles.length!==4)return fail(new Error(`Found ${tiles.length} tiles; the house needs exactly 4 objects named "Tile ...".`));
   board.add(root);
