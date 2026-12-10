@@ -68,17 +68,29 @@ Hidden objects are not exported, so you can keep reference objects in the file.
 
 ### Scoring
 
-Every window is checked: which way does it face right now? Then it gets points from one table at the top of the script in `www/index.html`:
+The rules sit at the top of the script in `www/index.html`:
 
 ```js
 const POINTS = {
-  'Window':      {N:0, E:1, S:2, W:1},
-  'Roof window': {N:0, E:1, S:2, W:1},
+  'Window': {N:1, E:2, S:4, W:2},
 };
-const INSIDE_WALL = 0; // a wall window that faces another room
+const INSIDE_WALL = 0; // a window that faces the wall of another room
+const ROOF_FULL = 2;   // roof points when two walls above the eaves cover each other completely
 ```
 
-A wall window that looks into a neighbouring room scores `INSIDE_WALL` instead. To score a new kind of thing (for example `Door` or `Solar panel`), add a line to `POINTS` and use the same name in Blender. Names starting with "Roof" count as roof parts and never as inside walls.
+**Windows:** every window is checked for the direction it faces right now. A window on a wall shared with another room scores `INSIDE_WALL`. To score a new kind of thing (for example `Door`), add a line to `POINTS` and use the same name in Blender.
+
+**Roof:** each tile's roof leaves a wall above the eaves on each side: a full rectangle on the high side, triangles on the sloped sides, nothing on the low side. The game measures this from your model (no naming needed), so any roof shape works. Where two tiles touch, the points are `ROOF_FULL` times the share of the full rectangle that both walls cover, rounded to halves:
+
+| Where two tiles touch | Points |
+| --- | --- |
+| Full wall against full wall | 2 |
+| Full wall against a triangle | 1 |
+| Two triangles, high on the same end | 1 |
+| Two triangles, high on opposite ends | 0.5 |
+| Anything against an open side | 0 |
+
+A 2x2 house has 4 places where tiles touch. Roof walls on the outside of the house score nothing.
 
 The best possible score is worked out automatically from your model. Every round starts with the tiles in random places and turns (always below half the best score, so no round starts with a star).
 

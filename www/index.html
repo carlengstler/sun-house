@@ -121,14 +121,17 @@ const PI = Math.PI;
 const DIRNAME = ['north','east','south','west'];
 // Points for each named thing in a tile, by the direction it faces right now.
 // The name is the Blender object name; copies like "Window.001" count as "Window".
-// Things whose name starts with "Roof" are on the roof; everything else is on a wall.
 const POINTS = {
-  'Window':      {N:0, E:1, S:2, W:1},
-  'Roof window': {N:0, E:1, S:2, W:1},
+  'Window': {N:1, E:2, S:4, W:2},
 };
-const INSIDE_WALL = 0; // points for a wall window that faces another room
+const INSIDE_WALL = 0; // points for a window that faces the wall of another room
+// Roof: where two tiles touch, the walls above their eaves cover each other.
+// Points = ROOF_FULL x the share of the full rectangle that both walls cover (rounded to halves).
+const ROOF_FULL = 2;
 
 // board corners: NW, NE, SW, SE, and which directions are outside walls there (0 N, 1 E, 2 S, 3 W)
+// CONTACTS: the four places where two tiles touch: [corner, side, corner, side]
+const CONTACTS = [[0,1,1,3],[2,1,3,3],[0,2,2,0],[1,2,3,0]];
 const POS = [
   {x:-.5,z:-.5,outer:[0,3]},
   {x:.5,z:-.5,outer:[0,1]},
@@ -143,15 +146,26 @@ const hap=s=>{try{const H=window.Capacitor&&window.Capacitor.Plugins&&window.Cap
 const md = (a,n) => ((a % n) + n) % n;
 const nm = s => String(s||'').toLowerCase().replace(/[^a-z]/g,''); // "Roof_window.001" -> "roofwindow"
 const TYPES = Object.fromEntries(Object.keys(POINTS).map(k=>[nm(k),k]));
-// For every window: which way does it face now? is it on an outside wall? -> points
+// how much two roof-wall shapes cover each other (0..1). Both are sampled clockwise around their own tile,
+// so the neighbour's samples run the other way along the shared edge.
+function covered(a,b){const n=a.length;let sum=0;
+  for(let i=0;i<n-1;i++)sum+=(Math.min(a[i],b[n-1-i])+Math.min(a[i+1],b[n-2-i]))/2;
+  return sum/(n-1);}
 function evaluate(slots, tiles){
   const items=[];
+  // windows: which way does it face now? does it look at another room's wall? -> points
   slots.forEach((s,p)=>{const T=tiles[s.t];
     for(const f of T.features){
-      const dir=md(f.dir+s.r,4), onRoof=f.key.startsWith('roof'), inside=!onRoof&&!POS[p].outer.includes(dir);
+      const dir=md(f.dir+s.r,4), inside=!POS[p].outer.includes(dir);
       const pts=inside?INSIDE_WALL:POINTS[f.type]['NESW'[dir]];
-      items.push({pts,label:`${T.n}: ${f.type.toLowerCase()} facing ${DIRNAME[dir]}${inside?', into the next room':''}`});
+      items.push({pts,label:`${T.n}: ${f.type.toLowerCase()} facing ${DIRNAME[dir]}${inside?', at a wall':''}`});
     }});
+  // roof: at each contact, how much do the two walls above the eaves cover each other?
+  for(const [pa,wa,pb,wb] of CONTACTS){
+    const A=slots[pa],B=slots[pb],TA=tiles[A.t],TB=tiles[B.t];
+    const c=covered(TA.roof[md(wa-A.r,4)],TB.roof[md(wb-B.r,4)]);
+    items.push({pts:Math.round(c*ROOF_FULL*2)/2,label:`Roof: ${TA.n} and ${TB.n}, ${Math.round(c*100)}% covered`});
+  }
   return {total:items.reduce((a,i)=>a+i.pts,0), items};
 }
 const PERMS=(()=>{const out=[];const go=(a,rest)=>{if(!rest.length)out.push(a);rest.forEach((v,i)=>go([...a,v],rest.filter((_,j)=>j!==i)));};go([],[0,1,2,3]);return out;})();
@@ -194,6 +208,23 @@ const selPlane=new THREE.Mesh(new THREE.PlaneGeometry(1.08,1.08),selM);selPlane.
 // ---------- tiles (your Blender models) ----------
 let TILE_H=0; // tallest tile, measured from the model; places the arrows and dots
 function makeTile(T,k){const g=new THREE.Group();g.userData.k=k;const m=T.node.clone();m.position.set(0,0,0);g.add(m);board.add(g);return g;}
+// The roof shape of a tile: its height along each side (N E S W), measured from above just inside the walls,
+// in ROOF_SAMPLES steps going clockwise around the tile. Windows are left out.
+const ROOF_SAMPLES=11, ROOF_IN=.44;
+function roofHeights(node,at){
+  const parts=[];(function walk(o){if(TYPES[nm(o.name)])return;if(o.isMesh)parts.push(o);o.children.forEach(walk);})(node);
+  const ray=new THREE.Raycaster(),down=new THREE.Vector3(0,-1,0);
+  // mirrored tiles have their faces wound the other way, so hit both sides while measuring
+  const mats=new Map();parts.forEach(m=>[].concat(m.material).forEach(x=>{mats.set(x,x.side);x.side=THREE.DoubleSide;}));
+  const h=[0,1,2,3].map(side=>{const out=[];
+    for(let i=0;i<ROOF_SAMPLES;i++){const t=-ROOF_IN+2*ROOF_IN*i/(ROOF_SAMPLES-1);
+      const [x,z]=[[t,-ROOF_IN],[ROOF_IN,t],[-t,ROOF_IN],[-ROOF_IN,-t]][side];
+      ray.set(new THREE.Vector3(at.x+x,50,at.z+z),down);const hit=ray.intersectObjects(parts,false)[0];
+      out.push(hit?hit.point.y:0);}
+    return out;});
+  mats.forEach((side,x)=>x.side=side);
+  return h;
+}
 function loadModel(){return new Promise((ok,fail)=>new GLTFLoader().load('models/sun-house.glb',gltf=>{
   const root=gltf.scene;root.updateMatrixWorld(true);
   root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
@@ -206,10 +237,14 @@ function loadModel(){return new Promise((ok,fail)=>new GLTFLoader().load('models
         features.push({type:TYPES[key],key,dir:Math.abs(d.x)>Math.abs(d.z)?(d.x>0?1:3):(d.z>0?2:0)});}
       else find(c);}})(node);
     TILE_H=Math.max(TILE_H,new THREE.Box3().setFromObject(node).max.y);
+    const roof=roofHeights(node,at);
     node.removeFromParent();
     const ni=(gltf.parser.associations.get(node)||{}).nodes, raw=ni===undefined?node.name:gltf.parser.json.nodes[ni].name; // the name as written in Blender
-    return {n:raw.replace(/\.\d+$/,'').replace(/^tile[_ ]*/i,'').replace(/_/g,' ')||'Room',features,node};
+    return {n:raw.replace(/\.\d+$/,'').replace(/^tile[_ ]*/i,'').replace(/_/g,' ')||'Room',features,roof,node};
   });
+  // roof heights -> shares: the lowest point (eave) is 0, the highest (ridge) is 1
+  const all=tiles.flatMap(T=>T.roof.flat()),lo=Math.min(...all),hi=Math.max(...all);
+  for(const T of tiles)T.roof=T.roof.map(side=>side.map(h=>hi>lo?(h-lo)/(hi-lo):0));
   if(tiles.length!==4)return fail(new Error(`Found ${tiles.length} tiles; the house needs exactly 4 objects named "Tile ...".`));
   board.add(root);
   const sun=root.getObjectByName('Sun');
@@ -278,7 +313,7 @@ function pick(x,y){const r=canvas.getBoundingClientRect();ndc.set((x-r.left)/r.w
 addEventListener('keydown',e=>{if(e.key==='ArrowLeft')cam.az+=.2;if(e.key==='ArrowRight')cam.az-=.2;if(sel>=0&&(e.key==='r'||e.key==='R'))rotate(sel,e.shiftKey?-1:1);if(e.key==='Escape')tapTile(-1);});
 
 const sg=n=>n>0?'+'+n:n<0?'−'+(-n):'0';
-$('#rules').innerHTML=Object.entries(POINTS).map(([k,v])=>`<li><span>${k} facing south · east · west · north</span><span>${[v.S,v.E,v.W,v.N].map(sg).join(' · ')}</span></li>`).join('')+`<li><span>Window on a wall between two rooms</span><span>${sg(INSIDE_WALL)}</span></li>`;
+$('#rules').innerHTML=Object.entries(POINTS).map(([k,v])=>`<li><span>${k} facing south · east · west · north</span><span>${[v.S,v.E,v.W,v.N].map(sg).join(' · ')}</span></li>`).join('')+`<li><span>Window facing another room's wall</span><span>${sg(INSIDE_WALL)}</span></li>`+[['Roof walls meeting: full wall against full wall',1],['Full wall against a triangle, or two triangles high on the same end',.5],['Two triangles high on opposite ends',.25],['Wall open to the air, or facing an open side',0]].map(([t,c])=>`<li><span>${t}</span><span>${sg(c*ROOF_FULL)}</span></li>`).join('');
 $('#how').onclick=()=>{$('#sheet').hidden=false;};$('#shClose').onclick=()=>{$('#sheet').hidden=true;};
 $('#sheet').onclick=e=>{if(e.target.id==='sheet')$('#sheet').hidden=true;};
 $('#winStay').onclick=()=>$('#win').classList.remove('show');
