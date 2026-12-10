@@ -8,13 +8,16 @@ The game is a web page (`www/`), wrapped as a native iOS app with [Capacitor](ht
 
 | Path | What it is |
 | --- | --- |
-| `www/index.html` | The whole game: 3D scene, levels, scoring, UI |
-| `www/vendor/three.min.js` | Three.js r149, bundled so the app works offline |
+| `art/sun-house.blend` | **Your models**: the island, the sun and the four room tiles |
+| `www/models/sun-house.glb` | The models exported from Blender; the game loads this file |
+| `www/index.html` | The game: camera, controls, scoring, UI |
+| `www/vendor/` | Three.js r149 and its glTF loader, bundled so the app works offline |
 | `www/fonts/` | Archivo font (SIL Open Font License) |
 | `ios/` | The Xcode project Capacitor generated. You don't need to edit it |
 | `capacitor.config.json` | App name, bundle id (`appId`) and iOS options |
 | `codemagic.yaml` | Cloud build: builds the iOS app on a rented Mac and sends it to TestFlight |
 | `.github/workflows/pages.yml` | Publishes `www/` to GitHub Pages (free web version) |
+| `tools/export-models.js` | Exports the .blend to the .glb (`npm run models`) |
 | `tools/make-icons.js` | Draws the app icon and splash screens (`npm run icons`) |
 | `tools/serve.js` | Local test server (`npm run serve`) |
 
@@ -29,14 +32,45 @@ Open `http://localhost:5173` on the PC. To try it on your iPhone, open the "phon
 
 After you change anything in `www/`, run `npm run sync` to copy it into the iOS project before the next app build. The cloud build also runs this step itself.
 
-### Changing levels and scoring
+## Making the models in Blender
 
-Near the top of the script in `www/index.html`:
+Everything you see on the board comes from `art/sun-house.blend`. The game only adds the light, the camera and the controls.
 
-- `LEVELS`: each level has a name, an intro text, a seed for the starting shuffle, and four tiles.
-- A tile's `s` lists its four sides in the order north, east, south, west, before any turning: `w` window, `g` glass front, `d` door, `-` wall. The roof's peak sits at the tile's south-east corner, so north and west are the outside walls when the roof is closed.
-- `pv: 0` or `pv: 3` puts solar panels on the north or west roof slope.
-- `WINPTS`, `SUNPTS` and the `evaluate()` function hold the scoring rules. The best possible score of each level is worked out automatically.
+**The workflow:** edit and save the .blend, run `npm run models`, refresh the game. Push to publish.
+
+`npm run models` runs Blender in the background with the right export settings and checks the file. You can also export by hand: File > Export > glTF 2.0, format **glTF Binary (.glb)**, tick **Include > Custom Properties** and **+Y Up**, save over `www/models/sun-house.glb`.
+
+### What the game looks for
+
+| Object | How the game uses it |
+| --- | --- |
+| **4 room tiles** | Any object with a custom property `sides`. These are the pieces you turn and swap |
+| **`Sun`** | An object with exactly this name. It is placed in the sky as is, and **its position sets the sunlight direction**. Keep it on the south side (−Y) |
+| **Everything else** | Island, compass letters, trees, rocks... Floats with the board, exactly where you put it |
+
+Hidden objects are not exported, so you can keep reference objects in the file.
+
+### Rules for the room tiles
+
+- **Units:** 1 Blender unit is 1 metre; one tile is about 1 × 1. The island top is at Z = 0 and tiles stand on it.
+- **Directions:** +Y is north, +X is east, the sun is in the south (−Y).
+- **Origin:** each tile's origin is the centre of its floor. Where the tile sits in Blender does not matter (the game moves it onto the board), so the starter file lines them up beside the island. Apply rotation and scale (Ctrl+A) before exporting.
+- **Model each tile as the north-west quarter of the house:** outside walls face north and west, and the roof peak sits on the south-east corner. The game turns the tiles into the other corners.
+- Each tile can be one object or a parent with child objects; custom properties go on the top object.
+
+### Custom properties on a tile (Object properties > Custom Properties)
+
+| Property | Example | Meaning |
+| --- | --- | --- |
+| `sides` | `w---` | What each wall has, in the order **north, east, south, west**: `w` window, `g` glass front, `d` door, `-` plain wall. This is what the scoring reads, so update it when you move a window |
+| `room` | `Kitchen` | The room's name, shown in the scoring list |
+| `pv` | `0` | Optional: solar panels on the north (`0`) or west (`3`) roof slope |
+
+The best possible score is worked out automatically from the `sides` of your four tiles, so changing a tile's windows changes the puzzle.
+
+### Scoring
+
+The scoring rules (`WINPTS`, `SUNPTS` and `evaluate()`) are near the top of the script in `www/index.html`. The starting shuffle uses `seed` in `LEVELS`.
 
 ## Option A: free web app on the home screen
 

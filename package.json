@@ -5,6 +5,7 @@
   "description": "Sun House: a small 3D architecture puzzle. Turn and swap the four rooms of a house to catch the sun.",
   "scripts": {
     "serve": "node tools/serve.js",
+    "models": "node tools/export-models.js",
     "icons": "node tools/make-icons.js",
     "sync": "npx cap sync ios"
   },

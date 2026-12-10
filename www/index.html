@@ -120,8 +120,10 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stro
   </div>
 </div>
 
-<script src="vendor/three.min.js"></script>
-<script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from './vendor/jsm/loaders/GLTFLoader.js';
 {
 const $ = s => document.querySelector(s);
 const PI = Math.PI;
@@ -135,10 +137,10 @@ const POS = [
   {x:.5,z:.5,outer:[2,1],align:2}];
 const ADJ = [[0,1,1,3],[0,2,2,0],[1,2,3,0],[2,1,3,3]]; // pos a side, pos b side that touch
 const WINPTS = {w:[0,1,2,1], g:[-1,1,3,1]}, SUNPTS=[0,1,2,1];
-// tile sides are local N E S W: w window, g glass front, d door, - wall. pv = local roof slope with solar panels (0 = N, 3 = W). Roof apex sits at the local south-east corner.
+// A tile's sides (from its Blender custom property) are local N E S W: w window, g glass front, d door, - wall.
+// Optional pv = roof slope with solar panels (0 = N, 3 = W). The roof peak sits at the tile's south-east corner.
 const LEVELS = [
- {name:'Face the sun', seed:11,
-  tiles:[{n:'Living room',c:'#f1d9b0',s:'w---'},{n:'Kitchen',c:'#eec0a8',s:'---w'},{n:'Bedroom',c:'#cde0c4',s:'w---'},{n:'Bathroom',c:'#c4d9e6',s:'---w'}]},
+ {name:'Face the sun', seed:11, tiles:[]}, // tiles are filled in from the Blender model (objects with a "sides" custom property)
 ];
 
 // native haptics when running inside the iOS app (Capacitor); silently does nothing in a browser
@@ -187,7 +189,7 @@ const std=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughn
 const mesh=(geo,mat,x=0,y=0,z=0,sh=true)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=sh;m.receiveShadow=true;return m;};
 
 scene.add(new THREE.HemisphereLight(0xd6ebff,0x9a8a6a,.75));
-const SUN=new THREE.Vector3(0,3.3,2.4);
+const SUN=new THREE.Vector3(0,3.3,2.4); // replaced by the position of the "Sun" object in the model
 const light=new THREE.DirectionalLight(0xfff0d2,2.1);
 light.position.copy(SUN).multiplyScalar(2.4);light.castShadow=true;
 Object.assign(light.shadow.camera,{left:-2.6,right:2.6,top:2.6,bottom:-2.6,near:2,far:22});
@@ -195,58 +197,35 @@ light.shadow.mapSize.set(1024,1024);light.shadow.bias=-.0006;light.shadow.normal
 scene.add(light);
 
 function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=4;return t;}
-// sun: fixed in the world on the south side
-const sunG=new THREE.Group();sunG.position.copy(SUN);scene.add(sunG);
-sunG.add(new THREE.Mesh(new THREE.SphereGeometry(.26,32,16),new THREE.MeshBasicMaterial({color:0xffd24d})));
-const rays=new THREE.Sprite(new THREE.SpriteMaterial({map:canvasTex(256,256,(g,w)=>{const c=w/2;const gr=g.createRadialGradient(c,c,10,c,c,c);gr.addColorStop(0,'rgba(255,220,110,.9)');gr.addColorStop(.35,'rgba(255,200,80,.35)');gr.addColorStop(1,'rgba(255,200,80,0)');g.fillStyle=gr;g.fillRect(0,0,w,w);g.strokeStyle='rgba(255,205,90,.7)';g.lineWidth=7;g.lineCap='round';for(let i=0;i<12;i++){const a=i/12*PI*2;g.beginPath();g.moveTo(c+Math.cos(a)*48,c+Math.sin(a)*48);g.lineTo(c+Math.cos(a)*(i%2?78:96),c+Math.sin(a)*(i%2?78:96));g.stroke();}}),depthWrite:false,blending:THREE.AdditiveBlending}));
-rays.scale.set(1.5,1.5,1);sunG.add(rays);
 
 
-// floating island board
+// the board: everything from the model except tiles and the sun floats on it
 const board=new THREE.Group();scene.add(board);
-const grass=std(0x8fbf68),dirt=std(0xa47750,{flatShading:true});
-board.add(mesh(new THREE.BoxGeometry(2.5,.24,2.5),[dirt,dirt,grass,dirt,dirt,dirt],0,-.12,0,false));
-const under=mesh(new THREE.ConeGeometry(1.77,1.6,4,1),std(0x7d5b3f,{flatShading:true}),0,-1.04,0,false);under.rotation.set(PI,PI/4,0);board.add(under);
-const plateM=std(0x7fae5c);
-POS.forEach(P=>{const m=mesh(new THREE.PlaneGeometry(.99,.99),plateM,P.x,.002,P.z,false);m.rotation.x=-PI/2;board.add(m);});
-// compass letters painted on the grass, upright when read from that side
-['N','E','S','W'].forEach((L,w)=>{const t=canvasTex(128,128,(g)=>{g.font='800 92px Archivo, Arial, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle=L==='S'?'#d97a00':'rgba(36,70,30,.7)';g.fillText(L,64,70);});
-  const m=new THREE.Mesh(new THREE.PlaneGeometry(.26,.26),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}));
-  const holder=new THREE.Group();holder.rotation.y=-w*PI/2;m.position.set(0,.004,-1.13);m.rotation.set(-PI/2,0,PI);holder.add(m);board.add(holder);});
 // selection frame
 const selM=new THREE.MeshBasicMaterial({map:canvasTex(256,256,(g,w)=>{g.strokeStyle='#ffd24d';g.lineWidth=14;g.beginPath();g.roundRect(10,10,w-20,w-20,28);g.stroke();}),transparent:true,depthWrite:false});
 const selPlane=new THREE.Mesh(new THREE.PlaneGeometry(1.08,1.08),selM);selPlane.rotation.x=-PI/2;selPlane.position.y=.006;selPlane.visible=false;board.add(selPlane);
 
-// ---------- tiles ----------
-const HS=.48,Y0=.05,WH=.6,YT=Y0+WH,RISE=.52,OV=.07;
-const white=std(0xfbfaf6),glassM=std(0x8fc6e8,{roughness:.15,metalness:.1,emissive:0x1b4562,emissiveIntensity:.35}),wood=std(0x6b4a32),roofM=std(0xb4553b,{flatShading:true,side:THREE.DoubleSide}),pvM=std(0x1f3a64,{roughness:.3,metalness:.35,side:THREE.DoubleSide});
-const box=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
-function feature(par,f,i){
-  if(f==='-')return;
-  const g=new THREE.Group();g.rotation.y=[PI,PI/2,0,-PI/2][i];g.position.set(NORM[i][0]*HS,0,NORM[i][1]*HS);
-  if(f==='w'){g.add(mesh(box(.4,.34,.03),white,0,Y0+.33,.006));g.add(mesh(box(.33,.27,.03),glassM,0,Y0+.33,.012,false));g.add(mesh(box(.44,.04,.07),white,0,Y0+.15,.03));}
-  if(f==='g'){g.add(mesh(box(.82,.5,.03),white,0,Y0+.28,.006));g.add(mesh(box(.76,.44,.03),glassM,0,Y0+.28,.012,false));[-.13,.13].forEach(x=>g.add(mesh(box(.025,.44,.04),white,x,Y0+.28,.016,false)));}
-  if(f==='d'){g.add(mesh(box(.28,.45,.03),white,0,Y0+.225,.006));g.add(mesh(box(.22,.41,.03),wood,0,Y0+.205,.014));g.add(mesh(box(.34,.03,.12),white,0,Y0+.47,.05));}
-  par.add(g);
-}
-function tri(pts){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pts.flat(),3));g.computeVertexNormals();return g;}
-function makeTile(T,k){
-  const g=new THREE.Group();g.userData.k=k;
-  const wallM=std(T.c,{roughness:.95});
-  g.add(mesh(box(.98,Y0,.98),std(0xd8d0c2),0,Y0/2,0));
-  g.add(mesh(box(HS*2,WH,HS*2),wallM,0,Y0+WH/2,0));
-  for(let i=0;i<4;i++)feature(g,T.s[i],i);
-  const e=YT-RISE*OV/(2*HS),A=[-HS-OV,e,-HS-OV],B=[HS,e,-HS-OV],C=[HS,YT+RISE,HS],D=[-HS-OV,e,HS];
-  g.add(mesh(tri([A,B,C,A,C,D]),roofM));
-  g.add(mesh(tri([[HS,YT,-HS],[HS,YT,HS],C,[-HS,YT,HS],[HS,YT,HS],C]),new THREE.MeshStandardMaterial({color:T.c,roughness:.95,side:THREE.DoubleSide})));
-  if(T.pv!==undefined){
-    const [p,q,r]=T.pv===0?[A,B,C]:[A,C,D];const v=[p,q,r].map(a=>new THREE.Vector3(...a));
-    const cen=v[0].clone().add(v[1]).add(v[2]).divideScalar(3),n=v[1].clone().sub(v[0]).cross(v[2].clone().sub(v[0])).normalize();if(n.y<0)n.negate();
-    const s=v.map(a=>a.clone().sub(cen).multiplyScalar(.66).add(cen).addScaledVector(n,.012).toArray());
-    g.add(mesh(tri(s),pvM,0,0,0,false));
+// ---------- tiles (your Blender models) ----------
+let TILE_H=0; // tallest tile, measured from the model; places the arrows and dots
+function makeTile(T,k){const g=new THREE.Group();g.userData.k=k;const m=T.node.clone();m.position.set(0,0,0);g.add(m);board.add(g);return g;}
+function loadModel(){return new Promise((ok,fail)=>new GLTFLoader().load('models/sun-house.glb',gltf=>{
+  const tiles=[];
+  for(const node of [...gltf.scene.children]){
+    node.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+    const u=node.userData||{};
+    if(typeof u.sides==='string'&&/^[wgd-]{4}$/.test(u.sides)){
+      const pv=u.pv===undefined?undefined:+u.pv;
+      tiles.push({n:u.room||node.name,s:u.sides,pv:pv===0||pv===3?pv:undefined,node});
+      const b=new THREE.Box3().setFromObject(node);TILE_H=Math.max(TILE_H,b.max.y);
+    }else if(node.name==='Sun'){
+      node.traverse(o=>{if(o.isMesh)o.castShadow=false;});
+      SUN.copy(node.position);light.position.copy(SUN).multiplyScalar(2.4);scene.add(node);sunNode=node;
+    }else board.add(node);
   }
-  board.add(g);return g;
-}
+  if(tiles.length!==4)return fail(new Error(`The model has ${tiles.length} tiles; the house needs exactly 4 objects with a "sides" property.`));
+  LEVELS[0].tiles=tiles;ok();
+},undefined,fail));}
+let sunNode=null;
 
 
 // ---------- game state ----------
@@ -286,9 +265,9 @@ function screenAt(x,y,z){tmp.set(x,y,z);board.localToWorld(tmp);tmp.project(came
 function placeOverlay(t){
   const on=sel>=0;arrows.forEach(a=>a.classList.toggle('on',on));
   if(!on){dots.forEach(d=>d.classList.remove('on'));return;}
-  const o=objs[slots[sel].t],[ax,ay]=screenAt(POS[sel].x,o.g.position.y+1.75,POS[sel].z);
+  const o=objs[slots[sel].t],[ax,ay]=screenAt(POS[sel].x,o.g.position.y+TILE_H+.58,POS[sel].z);
   arrows[0].style.transform=`translate(${ax-34}px,${ay}px)`;arrows[1].style.transform=`translate(${ax+34}px,${ay}px)`;
-  POS.map((P,q)=>q).filter(q=>q!==sel).forEach((q,i)=>{const d=dots[i],[x,y]=screenAt(POS[q].x,1.0,POS[q].z);d.dataset.p=q;d.style.transform=`translate(${x}px,${y}px)`;d.classList.add('on');});}
+  POS.map((P,q)=>q).filter(q=>q!==sel).forEach((q,i)=>{const d=dots[i],[x,y]=screenAt(POS[q].x,TILE_H*.85,POS[q].z);d.dataset.p=q;d.style.transform=`translate(${x}px,${y}px)`;d.classList.add('on');});}
 
 // ---------- input ----------
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2(),ptrs=new Map();let down=null,pinch0=0,r0=0;
@@ -325,7 +304,7 @@ function frame(now){const dt=Math.min(.05,(now-prev)/1000);prev=now;const t=now/
   cam.r+=(cam.tr-cam.r)*Math.min(1,dt*10);
   const ce=Math.cos(cam.el);camera.position.set(cam.target.x+cam.r*ce*Math.sin(cam.az),cam.target.y+cam.r*Math.sin(cam.el),cam.target.z+cam.r*ce*Math.cos(cam.az));camera.lookAt(cam.target);
   board.position.y=reduce?0:Math.sin(t*1.1)*.05;
-  rays.material.rotation=reduce?0:t*.15;
+  if(sunNode&&!reduce)sunNode.rotation.y=t*.2;
   let moving=false;const k=Math.min(1,dt*11);
   const held=sel>=0?objs[slots[sel].t]:null;
   for(const o of objs){let x=o.x,z=o.z,arc=0;
@@ -335,7 +314,8 @@ function frame(now){const dt=Math.min(.05,(now-prev)/1000);prev=now;const t=now/
   selPlane.visible=sel>=0;if(sel>=0){selPlane.position.x=POS[sel].x;selPlane.position.z=POS[sel].z;selM.opacity=.65+Math.sin(t*5)*.3;}
   renderer.render(scene,camera);placeOverlay(t);requestAnimationFrame(frame);}
 const start=()=>{$('#load').remove();loadLevel(0);requestAnimationFrame(frame);};
-Promise.race([document.fonts?document.fonts.load('800 40px Archivo'):Promise.resolve(),new Promise(r=>setTimeout(r,1500))]).catch(()=>{}).then(start);
+const fonts=Promise.race([document.fonts?document.fonts.load('800 40px Archivo'):Promise.resolve(),new Promise(r=>setTimeout(r,1500))]).catch(()=>{});
+Promise.all([loadModel(),fonts]).then(start).catch(e=>{$('#load').textContent='Could not load the house model. '+(e&&e.message?e.message:'');console.error(e);});
 }
 </script>
 </body>
