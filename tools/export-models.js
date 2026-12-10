@@ -23,6 +23,6 @@ const blend = path.join(root, 'art', 'sun-house.blend');
 const glb = path.join(root, 'www', 'models', 'sun-house.glb');
 console.log(`Blender: ${blender}`);
 const r = spawnSync(blender, ['--background', blend, '--python', path.join(__dirname, 'export_glb.py'), '--', glb], { encoding: 'utf8' });
-const lines = `${r.stdout || ''}${r.stderr || ''}`.split(/\r?\n/).filter(l => /Tiles found|WARNING|EXPORTED|Error|Traceback/.test(l));
+const lines = `${r.stdout || ''}${r.stderr || ''}`.split(/\r?\n/).filter(l => /Tile found|WARNING|EXPORTED|Error|Traceback/.test(l));
 console.log(lines.join('\n') || (r.error ? String(r.error) : 'No output from Blender'));
 process.exit(lines.some(l => l.startsWith('EXPORTED')) ? 0 : 1);

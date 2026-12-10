@@ -100,16 +100,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stro
     <div class="shead"><h2>This design: <span id="shTotal"></span></h2><button id="shClose" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <ul class="rows" id="shRows"></ul>
     <h3>How points work (the sun is always in the south)</h3>
-    <ul class="rows">
-      <li><span>Window facing south · east or west · north</span><span>+2 · +1 · 0</span></li>
-      <li><span>Glass front facing south · east or west · north</span><span>+3 · +1 · −1</span></li>
-      <li><span>Window that looks into a neighbouring room</span><span class="n">−1</span></li>
-      <li><span>Front door facing north (keeps the south for glass)</span><span>+1</span></li>
-      <li><span>Two doors that meet: rooms connected</span><span>+2</span></li>
-      <li><span>Roof piece turned the right way</span><span>+1</span></li>
-      <li><span>All four roof pieces form one roof: compact thermal shell</span><span>+2</span></li>
-      <li><span>Solar panels facing south · east or west · north</span><span>+2 · +1 · 0</span></li>
-    </ul>
+    <ul class="rows" id="rules"></ul>
     <h3>Controls</h3>
     <ul class="rows">
       <li><span>Drag to walk around the house, pinch to zoom</span><span></span></li>
@@ -128,42 +119,39 @@ import {GLTFLoader} from './vendor/jsm/loaders/GLTFLoader.js';
 const $ = s => document.querySelector(s);
 const PI = Math.PI;
 const DIRNAME = ['north','east','south','west'];
-const NORM = [[0,-1],[1,0],[0,1],[-1,0]]; // x,z per side N E S W (north is -z)
-// board positions: NW, NE, SW, SE. outer = world sides facing outside, align = rotation that puts the roof apex in the middle
+// Points for each named thing in a tile, by the direction it faces right now.
+// The name is the Blender object name; copies like "Window.001" count as "Window".
+// Things whose name starts with "Roof" are on the roof; everything else is on a wall.
+const POINTS = {
+  'Window':      {N:0, E:1, S:2, W:1},
+  'Roof window': {N:0, E:1, S:2, W:1},
+};
+const INSIDE_WALL = 0; // points for a wall window that faces another room
+
+// board corners: NW, NE, SW, SE, and which directions are outside walls there (0 N, 1 E, 2 S, 3 W)
 const POS = [
-  {x:-.5,z:-.5,outer:[0,3],align:0},
-  {x:.5,z:-.5,outer:[0,1],align:1},
-  {x:-.5,z:.5,outer:[2,3],align:3},
-  {x:.5,z:.5,outer:[2,1],align:2}];
-const ADJ = [[0,1,1,3],[0,2,2,0],[1,2,3,0],[2,1,3,3]]; // pos a side, pos b side that touch
-const WINPTS = {w:[0,1,2,1], g:[-1,1,3,1]}, SUNPTS=[0,1,2,1];
-// A tile's sides (from its Blender custom property) are local N E S W: w window, g glass front, d door, - wall.
-// Optional pv = roof slope with solar panels (0 = N, 3 = W). The roof peak sits at the tile's south-east corner.
+  {x:-.5,z:-.5,outer:[0,3]},
+  {x:.5,z:-.5,outer:[0,1]},
+  {x:-.5,z:.5,outer:[2,3]},
+  {x:.5,z:.5,outer:[2,1]}];
 const LEVELS = [
- {name:'Face the sun', seed:11, tiles:[]}, // tiles are filled in from the Blender model (objects with a "sides" custom property)
+ {name:'Face the sun', seed:11, tiles:[]}, // tiles come from the Blender model: objects named "Tile ..."
 ];
 
 // native haptics when running inside the iOS app (Capacitor); silently does nothing in a browser
 const hap=s=>{try{const H=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.Haptics;if(!H)return;s==='WIN'?H.notification({type:'SUCCESS'}):H.impact({style:s});}catch(e){}};
 const md = (a,n) => ((a % n) + n) % n;
+const nm = s => String(s||'').toLowerCase().replace(/[^a-z]/g,''); // "Roof_window.001" -> "roofwindow"
+const TYPES = Object.fromEntries(Object.keys(POINTS).map(k=>[nm(k),k]));
+// For every window: which way does it face now? is it on an outside wall? -> points
 function evaluate(slots, tiles){
-  const items=[]; let aligned=0;
-  const feat=(p,w)=>tiles[slots[p].t].s[md(w-slots[p].r,4)];
-  for(let p=0;p<4;p++){
-    const s=slots[p], T=tiles[s.t], P=POS[p], r=md(s.r,4);
-    for(let w=0;w<4;w++){
-      const f=T.s[md(w-r,4)], [nx,nz]=NORM[w];
-      if(P.outer.includes(w)){
-        if(f==='w'||f==='g') items.push({pts:WINPTS[f][w], label:`${T.n}: ${f==='g'?'glass front':'window'} facing ${DIRNAME[w]}`, x:P.x+nx*.64, y:.4, z:P.z+nz*.64});
-        else if(f==='d') items.push({pts:w===0?1:0, label:`${T.n}: front door facing ${DIRNAME[w]}`, x:P.x+nx*.64, y:.22, z:P.z+nz*.64});
-      } else if(f==='w'||f==='g') items.push({pts:-1, label:`${T.n}: window looks into the next room`, x:P.x+nx*.36, y:1.0, z:P.z+nz*.36});
-    }
-    if(r===P.align){aligned++; items.push({pts:1, label:`${T.n}: roof piece in place`, x:P.x*.55, y:1.18, z:P.z*.55});}
-    if(T.pv!==undefined){const w=md(T.pv+r,4); items.push({pts:SUNPTS[w], label:`${T.n}: solar panels facing ${DIRNAME[w]}`, x:P.x+NORM[w][0]*.26, y:.92, z:P.z+NORM[w][1]*.26, tag:'PV'});}
-  }
-  if(aligned===4) items.push({pts:2, label:'Compact thermal shell: one closed roof', x:0, y:1.55, z:0, tag:'Roof'});
-  for(const [a,wa,b,wb] of ADJ) if(feat(a,wa)==='d'&&feat(b,wb)==='d')
-    items.push({pts:2, label:`${tiles[slots[a].t].n} and ${tiles[slots[b].t].n} connected`, x:(POS[a].x+POS[b].x)/2, y:.6, z:(POS[a].z+POS[b].z)/2, tag:'Door'});
+  const items=[];
+  slots.forEach((s,p)=>{const T=tiles[s.t];
+    for(const f of T.features){
+      const dir=md(f.dir+s.r,4), onRoof=f.key.startsWith('roof'), inside=!onRoof&&!POS[p].outer.includes(dir);
+      const pts=inside?INSIDE_WALL:POINTS[f.type]['NESW'[dir]];
+      items.push({pts,label:`${T.n}: ${f.type.toLowerCase()} facing ${DIRNAME[dir]}${inside?', into the next room':''}`});
+    }});
   return {total:items.reduce((a,i)=>a+i.pts,0), items};
 }
 const PERMS=(()=>{const out=[];const go=(a,rest)=>{if(!rest.length)out.push(a);rest.forEach((v,i)=>go([...a,v],rest.filter((_,j)=>j!==i)));};go([],[0,1,2,3]);return out;})();
@@ -185,11 +173,9 @@ renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(36,1,.1,100);
 const cam={az:.35,el:.5,r:7,tr:7,target:new THREE.Vector3(0,.8,0),vaz:0};
-const std=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.85},o));
-const mesh=(geo,mat,x=0,y=0,z=0,sh=true)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=sh;m.receiveShadow=true;return m;};
 
 scene.add(new THREE.HemisphereLight(0xd6ebff,0x9a8a6a,.75));
-const SUN=new THREE.Vector3(0,3.3,2.4); // replaced by the position of the "Sun" object in the model
+const SUN=new THREE.Vector3(0,3.3,2.4); // replaced by the position of the "Sun" object in the model: the light shines from there
 const light=new THREE.DirectionalLight(0xfff0d2,2.1);
 light.position.copy(SUN).multiplyScalar(2.4);light.castShadow=true;
 Object.assign(light.shadow.camera,{left:-2.6,right:2.6,top:2.6,bottom:-2.6,near:2,far:22});
@@ -199,7 +185,7 @@ scene.add(light);
 function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=4;return t;}
 
 
-// the board: everything from the model except tiles and the sun floats on it
+// the board: everything from the model except the tiles floats on it, as modelled
 const board=new THREE.Group();scene.add(board);
 // selection frame
 const selM=new THREE.MeshBasicMaterial({map:canvasTex(256,256,(g,w)=>{g.strokeStyle='#ffd24d';g.lineWidth=14;g.beginPath();g.roundRect(10,10,w-20,w-20,28);g.stroke();}),transparent:true,depthWrite:false});
@@ -209,23 +195,26 @@ const selPlane=new THREE.Mesh(new THREE.PlaneGeometry(1.08,1.08),selM);selPlane.
 let TILE_H=0; // tallest tile, measured from the model; places the arrows and dots
 function makeTile(T,k){const g=new THREE.Group();g.userData.k=k;const m=T.node.clone();m.position.set(0,0,0);g.add(m);board.add(g);return g;}
 function loadModel(){return new Promise((ok,fail)=>new GLTFLoader().load('models/sun-house.glb',gltf=>{
-  const tiles=[];
-  for(const node of [...gltf.scene.children]){
-    node.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
-    const u=node.userData||{};
-    if(typeof u.sides==='string'&&/^[wgd-]{4}$/.test(u.sides)){
-      const pv=u.pv===undefined?undefined:+u.pv;
-      tiles.push({n:u.room||node.name,s:u.sides,pv:pv===0||pv===3?pv:undefined,node});
-      const b=new THREE.Box3().setFromObject(node);TILE_H=Math.max(TILE_H,b.max.y);
-    }else if(node.name==='Sun'){
-      node.traverse(o=>{if(o.isMesh)o.castShadow=false;});
-      SUN.copy(node.position);light.position.copy(SUN).multiplyScalar(2.4);scene.add(node);sunNode=node;
-    }else board.add(node);
-  }
-  if(tiles.length!==4)return fail(new Error(`The model has ${tiles.length} tiles; the house needs exactly 4 objects with a "sides" property.`));
+  const root=gltf.scene;root.updateMatrixWorld(true);
+  root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+  const tileNodes=[];(function walk(o){for(const c of o.children){if(nm(c.name).startsWith('tile'))tileNodes.push(c);else walk(c);}})(root); // a tile's own parts are not tiles
+  const tiles=tileNodes.map(node=>{
+    // a window faces the side of the tile it sits on, measured from the tile's origin
+    const at=node.getWorldPosition(new THREE.Vector3()),features=[];
+    (function find(o){for(const c of o.children){const key=nm(c.name);
+      if(TYPES[key]){const d=new THREE.Box3().setFromObject(c).getCenter(new THREE.Vector3()).sub(at);
+        features.push({type:TYPES[key],key,dir:Math.abs(d.x)>Math.abs(d.z)?(d.x>0?1:3):(d.z>0?2:0)});}
+      else find(c);}})(node);
+    TILE_H=Math.max(TILE_H,new THREE.Box3().setFromObject(node).max.y);
+    node.removeFromParent();
+    return {n:node.name.replace(/^tile[_ ]*/i,'').replace(/_/g,' ')||'Room',features,node};
+  });
+  if(tiles.length!==4)return fail(new Error(`Found ${tiles.length} tiles; the house needs exactly 4 objects named "Tile ...".`));
+  board.add(root);
+  const sun=root.getObjectByName('Sun');
+  if(sun){sun.traverse(o=>{if(o.isMesh)o.castShadow=false;});board.updateMatrixWorld(true);sun.getWorldPosition(SUN);light.position.copy(SUN).multiplyScalar(2.4);}
   LEVELS[0].tiles=tiles;ok();
 },undefined,fail));}
-let sunNode=null;
 
 
 // ---------- game state ----------
@@ -287,6 +276,8 @@ function pick(x,y){const r=canvas.getBoundingClientRect();ndc.set((x-r.left)/r.w
   tapTile(p);}
 addEventListener('keydown',e=>{if(e.key==='ArrowLeft')cam.az+=.2;if(e.key==='ArrowRight')cam.az-=.2;if(sel>=0&&(e.key==='r'||e.key==='R'))rotate(sel,e.shiftKey?-1:1);if(e.key==='Escape')tapTile(-1);});
 
+const sg=n=>n>0?'+'+n:n<0?'−'+(-n):'0';
+$('#rules').innerHTML=Object.entries(POINTS).map(([k,v])=>`<li><span>${k} facing south · east · west · north</span><span>${[v.S,v.E,v.W,v.N].map(sg).join(' · ')}</span></li>`).join('')+`<li><span>Window on a wall between two rooms</span><span>${sg(INSIDE_WALL)}</span></li>`;
 $('#how').onclick=()=>{$('#sheet').hidden=false;};$('#shClose').onclick=()=>{$('#sheet').hidden=true;};
 $('#sheet').onclick=e=>{if(e.target.id==='sheet')$('#sheet').hidden=true;};
 $('#winStay').onclick=()=>$('#win').classList.remove('show');
@@ -304,7 +295,6 @@ function frame(now){const dt=Math.min(.05,(now-prev)/1000);prev=now;const t=now/
   cam.r+=(cam.tr-cam.r)*Math.min(1,dt*10);
   const ce=Math.cos(cam.el);camera.position.set(cam.target.x+cam.r*ce*Math.sin(cam.az),cam.target.y+cam.r*Math.sin(cam.el),cam.target.z+cam.r*ce*Math.cos(cam.az));camera.lookAt(cam.target);
   board.position.y=reduce?0:Math.sin(t*1.1)*.05;
-  if(sunNode&&!reduce)sunNode.rotation.y=t*.2;
   let moving=false;const k=Math.min(1,dt*11);
   const held=sel>=0?objs[slots[sel].t]:null;
   for(const o of objs){let x=o.x,z=o.z,arc=0;
